@@ -11,6 +11,29 @@ namespace Tests.Drupal;
 public class NodeSearchTests : TestBase
 {
     [TestMethod]
+    [DataRow("null")]
+    [DataRow("false")]
+    [DataRow("{\"href\":null}")]
+    public async Task SearchNodes_StringLinkThenNullOrUnsupportedLink_StopsPagination(string finalLink)
+    {
+        using var server = WireMockServer.Start();
+        server.Given(Request.Create().WithPath("/jsonapi").UsingGet()).RespondWith(Response.Create()
+            .WithBody("{\"jsonapi\":{},\"links\":{\"node--article\":\"/jsonapi/node/article\"}}"));
+        server.Given(Request.Create().WithPath("/jsonapi/node/article").UsingGet()).RespondWith(Response.Create()
+            .WithBody("{\"data\":[{\"id\":\"first\",\"attributes\":{\"drupal_internal__nid\":1}}],\"links\":{\"next\":\"/jsonapi/node/second\"}}"));
+        server.Given(Request.Create().WithPath("/jsonapi/node/second").UsingGet()).RespondWith(Response.Create()
+            .WithBody($"{{\"data\":[{{\"id\":\"second\",\"attributes\":{{\"drupal_internal__nid\":2}}}}],\"links\":{{\"next\":{finalLink}}}}}"));
+
+        var context = CreateInvocationContext(server.Urls[0], FixtureApiServer.ValidApiKey);
+        var actions = new NodeActions(context, new FileManager(TestRoot, 11, nameof(NodeSearchTests)));
+
+        var result = await actions.SearchNodes(new NodeSearchRequest());
+
+        CollectionAssert.AreEqual(new[] { "1", "2" }, result.Nodes.Select(node => node.NodeId).ToArray());
+        Assert.AreEqual(3, server.LogEntries.Count());
+    }
+
+    [TestMethod]
     public async Task SearchNodes_UpdatedCutoff_SkipsOlderPagesAndContinuesOtherContentTypes()
     {
         using var server = WireMockServer.Start();

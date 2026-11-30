@@ -134,7 +134,12 @@ public class NodeActions(InvocationContext invocationContext, IFileManagementCli
         return new FindNodeResponse { Found = matches.Count == 1, Node = matches.FirstOrDefault() };
     }
 
-    private static string? Link(JToken? token) => token?.Type == JTokenType.String ? token.ToString() : token?["href"]?.ToString();
+    private static string? Link(JToken? token) => token switch
+    {
+        { Type: JTokenType.String } => token.ToString(),
+        JObject link => link["href"]?.Type == JTokenType.Null ? null : link["href"]?.ToString(),
+        _ => null
+    };
 
     [Action("Get node (Beta)", Description = "Get metadata for the default revision of a node by ID")]
     public async Task<NodeResponse> GetNodeAsync([ActionParameter] NodeIdentifier input)

@@ -6,7 +6,7 @@ namespace Apps.Drupal.Models.Requests;
 
 public class DownloadNodeContentRequest
 {
-    [Display("Source language", Description = "Defaults to the node's original language")]
+    [Display("Language", Description = "Defaults to the node's original language")]
     [DataSource(typeof(LanguagesDataHandler))]
     public string? SourceLanguage { get; set; }
 

@@ -75,6 +75,11 @@ For multi-language checkout, select all target languages in Drupal and leave **S
 
 ### Sources (Beta)
 
+- **Search source nodes** lists accessible nodes across JSON:API content types, with optional content type and title filters. It returns numeric Node IDs for the source actions.
+- **Find source node** finds one node by exact title, optionally restricted by content type. Duplicate matches return an error.
+
+Enable Drupal core JSON:API for search and find source actions. Results depend on JSON:API access permissions. Searches read all accessible pages and may take time on large sites unless filter by update is used.
+
 - **Get source node (Beta)** returns metadata for the node’s default revision by numeric **Node ID**.
 - **Download source content (Beta)** exports one locale of a **Node ID** as HTML, including text in nested Paragraphs. **Source language** defaults to the node’s original language.
 - **Upload source content (Beta)** updates source content directly in Drupal without translation job workflows, by default it creates a node draft.

@@ -9,4 +9,7 @@ public class DownloadSourceContentRequest
     [Display("Source language", Description = "Defaults to the node's original language")]
     [DataSource(typeof(LanguagesDataHandler))]
     public string? SourceLanguage { get; set; }
+
+    [Display("Omit page slug", Description = "Exclude the node's URL alias from the downloaded translation fields")]
+    public bool? OmitSlug { get; set; }
 }

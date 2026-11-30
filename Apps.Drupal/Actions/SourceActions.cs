@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Mime;
 using System.Text.Json;
 using Apps.Drupal.Api;
+using Apps.Drupal.Constants;
 using Apps.Drupal.Invocables;
 using Apps.Drupal.Models.Dtos;
 using Apps.Drupal.Models.Identifiers;
@@ -13,11 +14,13 @@ using Blackbird.Applications.Sdk.Common.Actions;
 using Blackbird.Applications.Sdk.Common.Exceptions;
 using Blackbird.Applications.Sdk.Common.Invocation;
 using Blackbird.Applications.SDK.Extensions.FileManagement.Interfaces;
+using Blackbird.Applications.Sdk.Utils.Extensions.Sdk;
 using Blackbird.Filters.Constants;
 using Blackbird.Filters.Enums;
 using Blackbird.Filters.Shared;
 using Blackbird.Filters.Transformations;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RestSharp;
 
 namespace Apps.Drupal.Actions;
@@ -27,6 +30,111 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
     : AppInvocable(invocationContext)
 {
     private const string SourceEndpoint = "/api/tmgmt/blackbird/source";
+
+    [Action("Search source nodes", Description = "Search accessible Drupal nodes using JSON:API")]
+    public async Task<SourceNodeSearchResponse> SearchSourceNodes([ActionParameter] SourceNodeSearchRequest input)
+    {
+        var updatedOnOrAfter = input.UpdatedOnOrAfter is { Kind: DateTimeKind.Local } localDate
+            ? localDate.ToUniversalTime()
+            : input.UpdatedOnOrAfter;
+
+        var baseUri = new Uri(Creds.Get(CredsNames.BaseUrl).Value.TrimEnd('/') + "/");
+        var rootRequest = new ApiRequest("/jsonapi", Method.Get, Creds).AddHeader("Accept", "application/vnd.api+json");
+        RestResponse root;
+        try { root = await Client.ExecuteWithErrorHandling(rootRequest); }
+        catch (PluginApplicationException ex) when (ex.Message.StartsWith("Status code: 404", StringComparison.Ordinal))
+        { throw new PluginApplicationException("Drupal JSON:API is unavailable. Enable the JSON:API module."); }
+
+        JObject index;
+        try { index = JObject.Parse(root.Content ?? ""); }
+        catch (Newtonsoft.Json.JsonException) { throw new PluginApplicationException("Drupal JSON:API returned an invalid response."); }
+        if (index["links"] is not JObject links || index["jsonapi"] is not JObject)
+            throw new PluginApplicationException("Drupal JSON:API is unavailable or returned an invalid response.");
+
+        var result = new List<JsonApiSourceNode>();
+        foreach (var link in links.Properties().Where(x => x.Name.StartsWith("node--", StringComparison.Ordinal)))
+        {
+            var type = link.Name[6..];
+            if (!string.IsNullOrWhiteSpace(input.ContentType) && !string.Equals(type, input.ContentType.Trim(), StringComparison.OrdinalIgnoreCase))
+                continue;
+            var next = Link(link.Value) ?? throw new PluginApplicationException("Drupal JSON:API returned an invalid collection link.");
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (next != null)
+            {
+                if (!Uri.TryCreate(baseUri, next, out var uri))
+                    throw new PluginApplicationException("Drupal JSON:API returned an invalid collection link.");
+                if (uri.Scheme != baseUri.Scheme || uri.Host != baseUri.Host || uri.Port != baseUri.Port || !visited.Add(uri.AbsoluteUri))
+                    throw new PluginApplicationException("Drupal JSON:API returned an invalid collection link.");
+                var request = new ApiRequest(uri.AbsoluteUri, Method.Get, Creds).AddHeader("Accept", "application/vnd.api+json");
+                if (updatedOnOrAfter.HasValue && visited.Count == 1)
+                    request.AddQueryParameter("sort", "-changed");
+
+                var response = await Client.ExecuteWithErrorHandling(request);
+                JObject page;
+                try { page = JObject.Parse(response.Content ?? ""); }
+                catch (Newtonsoft.Json.JsonException) { throw new PluginApplicationException("Drupal JSON:API returned an invalid response."); }
+                if (page["data"] is not JArray data)
+                    throw new PluginApplicationException("Drupal JSON:API returned an invalid node collection.");
+
+                var reachedCutoff = false;
+                foreach (var item in data)
+                {
+                    var attributes = item["attributes"];
+                    var modified = attributes?["changed"]?.Value<DateTime?>();
+                    if (updatedOnOrAfter is DateTime cutoff)
+                    {
+                        if (modified is not DateTime modifiedDate)
+                            continue;
+                        if ((modifiedDate.Kind == DateTimeKind.Local ? modifiedDate.ToUniversalTime() : modifiedDate) < cutoff)
+                        {
+                            reachedCutoff = true;
+                            break;
+                        }
+                    }
+
+                    var id = attributes?["drupal_internal__nid"]?.ToString();
+                    if (string.IsNullOrEmpty(id))
+                        throw new PluginApplicationException("Drupal JSON:API did not return a numeric node ID.");
+                    var node = new JsonApiSourceNode
+                    {
+                        NodeId = id, Uuid = item["id"]?.ToString() ?? "", ContentType = type,
+                        Title = attributes?["title"]?.ToString(), SourceLanguage = attributes?["langcode"]?.ToString(),
+                        Published = attributes?["status"]?.Value<bool?>(),
+                        CreationDate = attributes?["created"]?.Value<DateTime?>(), LastModifiedDate = modified
+                    };
+                    if (input.Published is bool published && node.Published != published)
+                        continue;
+                    if (!string.IsNullOrWhiteSpace(input.TitleContains) &&
+                        node.Title?.Contains(input.TitleContains.Trim(), StringComparison.OrdinalIgnoreCase) != true)
+                        continue;
+
+                    result.Add(node);
+                }
+                next = reachedCutoff ? null : Link(page["links"]?["next"]);
+            }
+        }
+        return new SourceNodeSearchResponse { Nodes = result, TotalCount = result.Count };
+    }
+
+    [Action("Find source node", Description = "Find an accessible Drupal node by its exact title using JSON:API")]
+    public async Task<FindSourceNodeResponse> FindSourceNode([ActionParameter] FindSourceNodeRequest input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Title))
+            throw new PluginMisconfigurationException("Title is required.");
+
+        var search = await SearchSourceNodes(new SourceNodeSearchRequest
+        {
+            ContentType = input.ContentType,
+            UpdatedOnOrAfter = input.UpdatedOnOrAfter,
+            Published = input.Published
+        });
+        var matches = search.Nodes.Where(x => string.Equals(x.Title, input.Title.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        if (matches.Count > 1)
+            throw new PluginApplicationException("More than one source node has this title. Specify a content type or use Search source nodes.");
+        return new FindSourceNodeResponse { Found = matches.Count == 1, Node = matches.FirstOrDefault() };
+    }
+
+    private static string? Link(JToken? token) => token?.Type == JTokenType.String ? token.ToString() : token?["href"]?.ToString();
 
     [Action("Get source node (Beta)", Description = "Get metadata for the default revision of a node by ID")]
     public async Task<SourceNodeResponse> GetSourceNodeAsync([ActionParameter] SourceNodeIdentifier input)
@@ -69,6 +177,9 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
 
         if (!string.IsNullOrWhiteSpace(input.SourceLanguage))
             request.AddQueryParameter("source", input.SourceLanguage);
+
+        if (input.OmitSlug is bool omitSlug)
+            request.AddQueryParameter("omit_slug", omitSlug ? "true" : "false");
 
         var response = await Client.ExecuteWithErrorHandling(request);
         if (response.RawBytes is not { Length: > 0 } html)

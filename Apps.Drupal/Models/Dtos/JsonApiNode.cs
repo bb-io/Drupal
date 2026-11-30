@@ -2,7 +2,7 @@ using Blackbird.Applications.Sdk.Common;
 
 namespace Apps.Drupal.Models.Dtos;
 
-public class JsonApiSourceNode
+public class JsonApiNode
 {
     [Display("Node ID")] public string NodeId { get; set; } = string.Empty;
     [Display("Node UUID")] public string Uuid { get; set; } = string.Empty;

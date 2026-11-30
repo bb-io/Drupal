@@ -73,16 +73,16 @@ For multi-language checkout, select all target languages in Drupal and leave **S
 - **Reject job**: Reject active translation job and record supplied reason in Drupal. Repeated rejection requests for same rejected job are idempotent.
 - **Get job items**: Get details about the items in the job. This includes content type and source URL.
 
-### Sources (Beta)
+### Nodes (Beta)
 
-- **Search source nodes** lists accessible nodes across JSON:API content types, with optional content type and title filters. It returns numeric Node IDs for the source actions.
-- **Find source node** finds one node by exact title, optionally restricted by content type. Duplicate matches return an error.
+- **Search nodes** lists accessible nodes across JSON:API content types, with optional content type and title filters. It returns numeric Node IDs for the node actions.
+- **Find node** finds one node by exact title, optionally restricted by content type. Duplicate matches return an error.
 
-Enable Drupal core JSON:API for search and find source actions. Results depend on JSON:API access permissions. Searches read all accessible pages and may take time on large sites unless filter by update is used.
+Enable Drupal core JSON:API for search and find node actions. Results depend on JSON:API access permissions. Searches read all accessible pages and may take time on large sites unless filter by update is used.
 
-- **Get source node (Beta)** returns metadata for the node’s default revision by numeric **Node ID**.
-- **Download source content (Beta)** exports one locale of a **Node ID** as HTML, including text in nested Paragraphs. **Source language** defaults to the node’s original language.
-- **Upload source content (Beta)** updates source content directly in Drupal without translation job workflows, by default it creates a node draft.
+- **Get node (Beta)** returns metadata for the node’s default revision by numeric **Node ID**.
+- **Download node content (Beta)** exports one locale of a **Node ID** as HTML, including text in nested Paragraphs. **Source language** defaults to the node’s original language.
+- **Upload node content (Beta)** updates node content directly in Drupal without translation job workflows, by default it creates a node draft.
 
 When working with sources app retries rate-limit responses, HTTP 504 responses, and `409 concurrent_write` responses. For a field or reference conflict, review the submitted field in Drupal. For HTTP 504, verify the target revision or latest draft before retrying.
 

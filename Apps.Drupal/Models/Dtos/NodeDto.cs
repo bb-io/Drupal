@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace Apps.Drupal.Models.Dtos;
 
-internal class SourceNodeDto
+internal class NodeDto
 {
     [JsonProperty("id")]
     public string NodeId { get; set; } = string.Empty;

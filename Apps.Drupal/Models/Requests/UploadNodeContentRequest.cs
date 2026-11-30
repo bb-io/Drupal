@@ -5,9 +5,9 @@ using Blackbird.Applications.Sdk.Common.Files;
 
 namespace Apps.Drupal.Models.Requests;
 
-public class UploadSourceContentRequest
+public class UploadNodeContentRequest
 {
-    [Display("Content", Description = "Translated file from Download source content")]
+    [Display("Content", Description = "Translated file from Download node content")]
     public FileReference Content { get; set; } = new();
 
     [Display("Target language", Description = "Enabled language to save in Drupal")]

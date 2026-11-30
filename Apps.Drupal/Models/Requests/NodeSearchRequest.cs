@@ -2,7 +2,7 @@ using Blackbird.Applications.Sdk.Common;
 
 namespace Apps.Drupal.Models.Requests;
 
-public class SourceNodeSearchRequest
+public class NodeSearchRequest
 {
     [Display("Content type", Description = "Filter by Drupal content type machine name")]
     public string? ContentType { get; set; }

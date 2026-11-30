@@ -2,7 +2,7 @@ using Blackbird.Applications.Sdk.Common;
 
 namespace Apps.Drupal.Models.Responses;
 
-public class SourceNodeResponse
+public class NodeResponse
 {
     [Display("Node ID")]
     public string NodeId { get; set; } = string.Empty;

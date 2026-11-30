@@ -2,7 +2,7 @@ using Blackbird.Applications.Sdk.Common;
 
 namespace Apps.Drupal.Models.Requests;
 
-public class FindSourceNodeRequest
+public class FindNodeRequest
 {
     [Display("Title", Description = "Exact title, ignoring case")]
     public string Title { get; set; } = string.Empty;

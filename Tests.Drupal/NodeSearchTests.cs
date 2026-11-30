@@ -8,10 +8,10 @@ using WireMock.Server;
 namespace Tests.Drupal;
 
 [TestClass]
-public class SourceNodeSearchTests : TestBase
+public class NodeSearchTests : TestBase
 {
     [TestMethod]
-    public async Task SearchSourceNodes_UpdatedCutoff_SkipsOlderPagesAndContinuesOtherContentTypes()
+    public async Task SearchNodes_UpdatedCutoff_SkipsOlderPagesAndContinuesOtherContentTypes()
     {
         using var server = WireMockServer.Start();
         Map("/jsonapi", """
@@ -34,9 +34,9 @@ public class SourceNodeSearchTests : TestBase
             """, request => request.WithParam("sort", "-changed"));
 
         var context = CreateInvocationContext(server.Urls[0], FixtureApiServer.ValidApiKey);
-        var actions = new SourceActions(context, new FileManager(TestRoot, 11, nameof(SourceNodeSearchTests)));
+        var actions = new NodeActions(context, new FileManager(TestRoot, 11, nameof(NodeSearchTests)));
 
-        var result = await actions.SearchSourceNodes(new SourceNodeSearchRequest
+        var result = await actions.SearchNodes(new NodeSearchRequest
         {
             UpdatedOnOrAfter = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc),
             Published = true

@@ -1,38 +1,40 @@
-using Blackbird.Applications.Sdk.Common;
-using Blackbird.Applications.Sdk.Common.Files;
+using Blackbird.Filters.Shared;
+using Newtonsoft.Json;
 
-namespace Apps.Drupal.Models.Responses;
+namespace Apps.Drupal.Models.Dtos;
 
-public class UploadSourceContentResponse
+internal class UploadNodeContentDto
 {
-    [Display("Source plugin")]
+    [JsonProperty("plugin")]
     public string SourcePlugin { get; set; } = string.Empty;
 
-    [Display("Item type")]
+    [JsonProperty("type")]
     public string ItemType { get; set; } = string.Empty;
 
-    [Display("Item ID")]
+    [JsonProperty("id")]
     public string ItemId { get; set; } = string.Empty;
 
-    [Display("Source language")]
+    [JsonProperty("source")]
     public string SourceLanguage { get; set; } = string.Empty;
 
-    [Display("Target language")]
+    [JsonProperty("target")]
     public string TargetLanguage { get; set; } = string.Empty;
 
+    [JsonProperty("outcome")]
     public string Outcome { get; set; } = string.Empty;
 
-    [Display("Revision ID")]
+    [JsonProperty("revision_id")]
     public string? RevisionId { get; set; }
 
-    [Display("Default revision")]
+    [JsonProperty("default_revision")]
     public bool? DefaultRevision { get; set; }
 
-    [Display("Target content")]
-    public FileReference? Content { get; set; }
-
-    [Display("Skipped field keys")]
+    [JsonProperty("skipped_fields")]
     public List<string> SkippedFields { get; set; } = [];
 
+    [JsonProperty("warnings")]
     public List<string> Warnings { get; set; } = [];
+
+    [JsonProperty("target_metadata")]
+    public SystemReference? TargetMetadata { get; set; }
 }

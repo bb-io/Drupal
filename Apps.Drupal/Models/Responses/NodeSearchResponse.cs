@@ -3,8 +3,8 @@ using Apps.Drupal.Models.Dtos;
 
 namespace Apps.Drupal.Models.Responses;
 
-public class SourceNodeSearchResponse
+public class NodeSearchResponse
 {
-    public List<JsonApiSourceNode> Nodes { get; set; } = [];
+    public List<JsonApiNode> Nodes { get; set; } = [];
     [Display("Total count")] public int TotalCount { get; set; }
 }

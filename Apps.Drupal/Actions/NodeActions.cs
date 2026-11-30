@@ -25,14 +25,14 @@ using RestSharp;
 
 namespace Apps.Drupal.Actions;
 
-[ActionList("Sources (Beta)")]
-public class SourceActions(InvocationContext invocationContext, IFileManagementClient fileManagementClient)
+[ActionList("Nodes (Beta)")]
+public class NodeActions(InvocationContext invocationContext, IFileManagementClient fileManagementClient)
     : AppInvocable(invocationContext)
 {
-    private const string SourceEndpoint = "/api/tmgmt/blackbird/source";
+    private const string NodeEndpoint = "/api/tmgmt/blackbird/source";
 
-    [Action("Search source nodes", Description = "Search accessible Drupal nodes using JSON:API")]
-    public async Task<SourceNodeSearchResponse> SearchSourceNodes([ActionParameter] SourceNodeSearchRequest input)
+    [Action("Search nodes", Description = "Search accessible Drupal nodes using JSON:API")]
+    public async Task<NodeSearchResponse> SearchNodes([ActionParameter] NodeSearchRequest input)
     {
         var updatedOnOrAfter = input.UpdatedOnOrAfter is { Kind: DateTimeKind.Local } localDate
             ? localDate.ToUniversalTime()
@@ -51,7 +51,7 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         if (index["links"] is not JObject links || index["jsonapi"] is not JObject)
             throw new PluginApplicationException("Drupal JSON:API is unavailable or returned an invalid response.");
 
-        var result = new List<JsonApiSourceNode>();
+        var result = new List<JsonApiNode>();
         foreach (var link in links.Properties().Where(x => x.Name.StartsWith("node--", StringComparison.Ordinal)))
         {
             var type = link.Name[6..];
@@ -95,7 +95,7 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
                     var id = attributes?["drupal_internal__nid"]?.ToString();
                     if (string.IsNullOrEmpty(id))
                         throw new PluginApplicationException("Drupal JSON:API did not return a numeric node ID.");
-                    var node = new JsonApiSourceNode
+                    var node = new JsonApiNode
                     {
                         NodeId = id, Uuid = item["id"]?.ToString() ?? "", ContentType = type,
                         Title = attributes?["title"]?.ToString(), SourceLanguage = attributes?["langcode"]?.ToString(),
@@ -113,16 +113,16 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
                 next = reachedCutoff ? null : Link(page["links"]?["next"]);
             }
         }
-        return new SourceNodeSearchResponse { Nodes = result, TotalCount = result.Count };
+        return new NodeSearchResponse { Nodes = result, TotalCount = result.Count };
     }
 
-    [Action("Find source node", Description = "Find an accessible Drupal node by its exact title using JSON:API")]
-    public async Task<FindSourceNodeResponse> FindSourceNode([ActionParameter] FindSourceNodeRequest input)
+    [Action("Find node", Description = "Find an accessible Drupal node by its exact title using JSON:API")]
+    public async Task<FindNodeResponse> FindNode([ActionParameter] FindNodeRequest input)
     {
         if (string.IsNullOrWhiteSpace(input.Title))
             throw new PluginMisconfigurationException("Title is required.");
 
-        var search = await SearchSourceNodes(new SourceNodeSearchRequest
+        var search = await SearchNodes(new NodeSearchRequest
         {
             ContentType = input.ContentType,
             UpdatedOnOrAfter = input.UpdatedOnOrAfter,
@@ -130,26 +130,26 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         });
         var matches = search.Nodes.Where(x => string.Equals(x.Title, input.Title.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count > 1)
-            throw new PluginApplicationException("More than one source node has this title. Specify a content type or use Search source nodes.");
-        return new FindSourceNodeResponse { Found = matches.Count == 1, Node = matches.FirstOrDefault() };
+            throw new PluginApplicationException("More than one node has this title. Specify a content type or use Search nodes.");
+        return new FindNodeResponse { Found = matches.Count == 1, Node = matches.FirstOrDefault() };
     }
 
     private static string? Link(JToken? token) => token?.Type == JTokenType.String ? token.ToString() : token?["href"]?.ToString();
 
-    [Action("Get source node (Beta)", Description = "Get metadata for the default revision of a node by ID")]
-    public async Task<SourceNodeResponse> GetSourceNodeAsync([ActionParameter] SourceNodeIdentifier input)
+    [Action("Get node (Beta)", Description = "Get metadata for the default revision of a node by ID")]
+    public async Task<NodeResponse> GetNodeAsync([ActionParameter] NodeIdentifier input)
     {
         var nodeId = input.NodeId?.TrimStart('0');
 
         if (string.IsNullOrEmpty(nodeId) || !nodeId.All(char.IsAsciiDigit))
             throw new PluginMisconfigurationException("A positive numeric node ID is required.");
 
-        var request = new ApiRequest($"{SourceEndpoint}/node/{nodeId}", Method.Get, Creds);
+        var request = new ApiRequest($"{NodeEndpoint}/node/{nodeId}", Method.Get, Creds);
 
-        var node = await Client.ExecuteWithErrorHandling<SourceNodeDto>(request)
-            ?? throw new PluginApplicationException("Drupal returned an empty source-node response.");
+        var node = await Client.ExecuteWithErrorHandling<NodeDto>(request)
+            ?? throw new PluginApplicationException("Drupal returned an empty node response.");
 
-        return new SourceNodeResponse
+        return new NodeResponse
         {
             NodeId = node.NodeId,
             Uuid = node.Uuid,
@@ -167,12 +167,12 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         };
     }
 
-    [Action("Download source content (Beta)", Description = "Download a node for translation or collect an existing language for translation memory")]
-    public async Task<DownloadSourceContentResponse> DownloadSourceContentAsync(
-        [ActionParameter] SourceNodeIdentifier identifier,
-        [ActionParameter] DownloadSourceContentRequest input)
+    [Action("Download node content (Beta)", Description = "Download a node for translation or collect an existing language for translation memory")]
+    public async Task<DownloadNodeContentResponse> DownloadNodeContentAsync(
+        [ActionParameter] NodeIdentifier identifier,
+        [ActionParameter] DownloadNodeContentRequest input)
     {
-        var request = new ApiRequest(SourceEndpoint, Method.Get, Creds)
+        var request = new ApiRequest(NodeEndpoint, Method.Get, Creds)
             .AddQueryParameter("id", identifier.NodeId);
 
         if (!string.IsNullOrWhiteSpace(input.SourceLanguage))
@@ -183,7 +183,7 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
 
         var response = await Client.ExecuteWithErrorHandling(request);
         if (response.RawBytes is not { Length: > 0 } html)
-            throw new PluginApplicationException("Drupal returned empty source content.");
+            throw new PluginApplicationException("Drupal returned empty node content.");
 
         var dispositionHeader = response
             .ContentHeaders?
@@ -205,16 +205,16 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         }
 
         if (string.IsNullOrWhiteSpace(fileName))
-            throw new PluginApplicationException("Drupal returned source content without a valid download filename.");
+            throw new PluginApplicationException("Drupal returned node content without a valid download filename.");
 
         using var stream = new MemoryStream(html, writable: false);
         var content = await fileManagementClient.UploadAsync(stream, "text/html", fileName);
-        return new DownloadSourceContentResponse { Content = content };
+        return new DownloadNodeContentResponse { Content = content };
     }
 
-    [Action("Upload source content (Beta)", Description = "Save translated content in the selected target language and return the submitted file with target metadata when available")]
-    public async Task<UploadSourceContentResponse> UploadSourceContentAsync(
-        [ActionParameter] UploadSourceContentRequest input)
+    [Action("Upload node content (Beta)", Description = "Save translated content in the selected target language and return the submitted file with target metadata when available")]
+    public async Task<UploadNodeContentResponse> UploadNodeContentAsync(
+        [ActionParameter] UploadNodeContentRequest input)
     {
         if (string.IsNullOrWhiteSpace(input.TargetLanguage))
             throw new PluginMisconfigurationException("A target language is required.");
@@ -236,7 +236,7 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
 
         // Drupal reads the source locale and node identity from the embedded HTML.
         targetHtml.Language = null;
-        var request = new ApiRequest(SourceEndpoint, Method.Post, Creds) { AlwaysSingleFileAsContent = true };
+        var request = new ApiRequest(NodeEndpoint, Method.Post, Creds) { AlwaysSingleFileAsContent = true };
         
         request
             .AddQueryParameter("target", input.TargetLanguage)
@@ -245,10 +245,10 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         if (input.Publish is bool publish)
             request.AddQueryParameter("publish", publish ? "true" : "false");
 
-        var result = await ExecuteSourceUploadAsync(request)
-            ?? throw new PluginApplicationException("Drupal returned an empty source upload response.");
+        var result = await ExecuteNodeUploadAsync(request)
+            ?? throw new PluginApplicationException("Drupal returned an empty node upload response.");
 
-        var response = new UploadSourceContentResponse
+        var response = new UploadNodeContentResponse
         {
             SourcePlugin = result.SourcePlugin,
             ItemType = result.ItemType,
@@ -298,12 +298,12 @@ public class SourceActions(InvocationContext invocationContext, IFileManagementC
         return response;
     }
 
-    private async Task<UploadSourceContentDto?> ExecuteSourceUploadAsync(RestRequest request)
+    private async Task<UploadNodeContentDto?> ExecuteNodeUploadAsync(RestRequest request)
     {
         try
         {
             var response = await Client.ExecuteWithErrorHandling(request);
-            return response.Content is null ? null : JsonConvert.DeserializeObject<UploadSourceContentDto>(response.Content);
+            return response.Content is null ? null : JsonConvert.DeserializeObject<UploadNodeContentDto>(response.Content);
         }
         catch (PluginApplicationException error)
         {

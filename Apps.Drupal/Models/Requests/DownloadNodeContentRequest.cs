@@ -4,7 +4,7 @@ using Blackbird.Applications.Sdk.Common.Dynamic;
 
 namespace Apps.Drupal.Models.Requests;
 
-public class DownloadSourceContentRequest
+public class DownloadNodeContentRequest
 {
     [Display("Source language", Description = "Defaults to the node's original language")]
     [DataSource(typeof(LanguagesDataHandler))]

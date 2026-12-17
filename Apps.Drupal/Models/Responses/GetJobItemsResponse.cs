@@ -13,6 +13,12 @@ public class GetJobItemsResponse
     [Display("First item content type", Description = "Content type of the first job item returned by Drupal, not necessarily a primary item")]
     public string? FirstItemContentType { get; set; }
 
+    [Display("Job content types")]
+    public List<string> JobContentTypes { get; set; } = [];
+
+    [Display("First item source URL")]
+    public string? FirstSourceUrl { get; set; }
+
     public static GetJobItemsResponse FromItems(List<JobItemResponse> items)
     {
         var firstType = items.FirstOrDefault()?.ContentType;
@@ -20,6 +26,8 @@ public class GetJobItemsResponse
         {
             Items = items,
             FirstItemContentType = firstType,
+            JobContentTypes = items.Select(item => item.ContentType ?? string.Empty).Distinct(StringComparer.Ordinal).ToList(),
+            FirstSourceUrl = items.FirstOrDefault()?.SourceUrl,
             AllContentTypesMatch = items.Count > 0 &&
                                    !string.IsNullOrWhiteSpace(firstType) &&
                                    items.All(item => string.Equals(item.ContentType, firstType, StringComparison.Ordinal))

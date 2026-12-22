@@ -32,12 +32,12 @@ Go to `/admin/tmgmt/translators` and configure the `Blackbird` translator.
 A TMGMT job is the content unit used by blueprint actions. Its Job ID becomes the unique content ID, and its target language becomes the content variant.
 
 1. Create a TMGMT translation job in Drupal and select Blackbird translator.
-2. Start the bird with **On translation jobs requested**. Requested jobs remain unprocessed until Blackbird accepts them.
+2. Start the bird with **On translation job requested**. Requested jobs remain unprocessed until Blackbird accepts them.
 3. Pass the Job ID from the event to **Download job content**. Download accepts job by default after file reaches file manager.
 4. Translate the downloaded content.
 5. Pass the translated content and job target language to **Upload job content**.
 
-For multi-language checkout, select all target languages in Drupal and leave **Submit all translation jobs to Blackbird** checked. One submission creates one unprocessed TMGMT job per target language; event outputs every matching job for workflow processing.
+For multi-language checkout, select all target languages in Drupal and leave **Submit all translation jobs to Blackbird** checked. One submission creates one unprocessed TMGMT job per target language; each matching job starts its own flight.
 
 ## Connecting
 
@@ -90,10 +90,10 @@ When working with sources app retries rate-limit responses, HTTP 504 responses, 
 
 ### Translation jobs
 
-- **On translation jobs requested**: Triggered when translation jobs are requested and outputs their metadata.
+- **On translation job requested**: Triggered when a translation job is requested and outputs its metadata. Each job starts its own flight.
     Advanced settings:
   - **Target languages**: Trigger only for jobs with selected target languages.
-- **On job statuses changed**: Triggered when translation job statuses change or new unprocessed jobs appear, and outputs previous and current statuses. **Statuses** is required; select unprocessed, active, rejected, completed, or aborted.
+- **On job status changed**: Triggered when the status of a translation job changes or a new unprocessed job appears, and outputs its previous and current status. Each job starts its own flight. **Statuses** is required; select unprocessed, active, rejected, completed, or aborted.
     Advanced settings:
   - **Job ID**: Trigger only for selected job.
   - **Job label contains**: Trigger only when job label contains supplied text.

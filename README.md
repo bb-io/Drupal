@@ -43,9 +43,10 @@ For multi-language checkout, select all target languages in Drupal and leave **S
 
 1. Open **Apps**, search for **Drupal**, and select **Add connection**.
 2. Enter a connection name.
-3. Enter Drupal **Base URL**, for example `https://drupal.example.com`.
-4. Enter the **API key** copied from the Blackbird translator configuration.
-5. Select **Connect** and verify that the connection succeeds.
+3. Choose **API key** to use the default `/jsonapi` path or **API key (custom JSON:API path)** if your site uses a different path.
+4. Enter Drupal **Base URL**, for example `https://drupal.example.com`, and the **API key** copied from the Blackbird translator configuration.
+5. For the custom connection type, enter the site-relative **JSON:API path**, for example `/custom-api`.
+6. Select **Connect** and verify that the connection succeeds.
 
 ![connection](./image/README/connecting.png)
 

@@ -124,14 +124,14 @@ public class LiveDrupalTests : TestBase
         // Assert
         Assert.IsTrue(result.FlyBird);
         Assert.IsNotNull(result.Result);
-        Assert.IsTrue(result.Result.Items.Any(job => job.Name == ReadJobName(liveContext.Version)));
-        Assert.IsTrue(result.Result.Items.Any(job => job.Name == UploadJobName(liveContext.Version)));
+        Assert.IsTrue(result.Result.Any(job => job.Name == ReadJobName(liveContext.Version)));
+        Assert.IsTrue(result.Result.Any(job => job.Name == UploadJobName(liveContext.Version)));
         Assert.AreEqual(DateTimeKind.Utc, result.Memory!.LastPollingTime.Kind);
         Assert.IsTrue(statusResult.FlyBird);
         Assert.IsNotNull(statusResult.Result);
-        Assert.HasCount(1, statusResult.Result.Items);
-        Assert.AreEqual("unprocessed", statusResult.Result.Items[0].Status);
-        Assert.AreEqual(string.Empty, statusResult.Result.Items[0].PreviousStatus);
+        Assert.HasCount(1, statusResult.Result);
+        Assert.AreEqual("unprocessed", statusResult.Result[0].Status);
+        Assert.AreEqual(string.Empty, statusResult.Result[0].PreviousStatus);
     }
 
     [TestMethod]
@@ -197,10 +197,10 @@ public class LiveDrupalTests : TestBase
         Assert.AreEqual("rejected", repeatedActionResult.Status);
         Assert.IsTrue(eventResult.FlyBird);
         Assert.IsNotNull(eventResult.Result);
-        Assert.HasCount(1, eventResult.Result.Items);
-        Assert.AreEqual("active", eventResult.Result.Items[0].PreviousStatus);
-        Assert.AreEqual("rejected", eventResult.Result.Items[0].Status);
-        Assert.AreEqual(job.ContentId, eventResult.Result.Items[0].ContentId);
+        Assert.HasCount(1, eventResult.Result);
+        Assert.AreEqual("active", eventResult.Result[0].PreviousStatus);
+        Assert.AreEqual("rejected", eventResult.Result[0].Status);
+        Assert.AreEqual(job.ContentId, eventResult.Result[0].ContentId);
     }
 
     [TestMethod]
@@ -233,7 +233,7 @@ public class LiveDrupalTests : TestBase
         // Assert
         Assert.IsTrue(result.FlyBird);
         Assert.IsNotNull(result.Result);
-        var returnedBulkJobs = result.Result.Items
+        var returnedBulkJobs = result.Result
             .Where(job => job.Name.StartsWith("Bulk connector verification", StringComparison.Ordinal))
             .ToList();
         CollectionAssert.AreEquivalent(

@@ -5,6 +5,7 @@ using Apps.Drupal.Polling.Models;
 using Apps.Drupal.Polling.Models.Requests;
 using Apps.Drupal.Polling.Models.Responses;
 using Apps.Drupal.Services;
+using Blackbird.Applications.Sdk.Common;
 using Blackbird.Applications.Sdk.Common.Exceptions;
 using Blackbird.Applications.Sdk.Common.Invocation;
 using Blackbird.Applications.Sdk.Common.Polling;
@@ -15,8 +16,8 @@ namespace Apps.Drupal.Polling;
 [PollingEventList]
 public class PollingList(InvocationContext invocationContext) : AppInvocable(invocationContext)
 {
-    [PollingEvent("On job statuses changed", Description = "Outputs jobs whose status changed or new unprocessed jobs since the previous poll")]
-    public async Task<PollingEventResponse<JobStatusMemory, JobStatusChangedResponse>> OnJobStatusChanged(
+    [PollingEvent("On job status changed", Description = "Triggered for jobs whose status changed and for new unprocessed jobs since the previous poll. Each job starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<JobStatusMemory, List<JobStatusChangedItem>>> OnJobStatusChanged(
         PollingEventRequest<JobStatusMemory> request,
         [PollingEventParameter] JobStatusChangedPollingParameters parameters)
     {
@@ -52,7 +53,7 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
 
         if (request.Memory is null)
         {
-            return new PollingEventResponse<JobStatusMemory, JobStatusChangedResponse>
+            return new PollingEventResponse<JobStatusMemory, List<JobStatusChangedItem>>
             {
                 FlyBird = false,
                 Memory = memory,
@@ -84,7 +85,7 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
 
         if (changedJobs.Count == 0)
         {
-            return new PollingEventResponse<JobStatusMemory, JobStatusChangedResponse>
+            return new PollingEventResponse<JobStatusMemory, List<JobStatusChangedItem>>
             {
                 FlyBird = false,
                 Memory = memory,
@@ -92,28 +93,24 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
             };
         }
 
-        return new PollingEventResponse<JobStatusMemory, JobStatusChangedResponse>
+        return new PollingEventResponse<JobStatusMemory, List<JobStatusChangedItem>>
         {
             FlyBird = true,
             Memory = memory,
-            Result = new JobStatusChangedResponse
-            {
-                Items = changedJobs,
-                TotalCount = changedJobs.Count
-            }
+            Result = changedJobs
         };
     }
 
-    [BlueprintEventDefinition(BlueprintEvent.ContentCreatedOrUpdatedMultiple)]
-    [PollingEvent("On translation jobs requested", Description = "Outputs newly requested unprocessed translation jobs")]
-    public async Task<PollingEventResponse<DateMemory, JobSearchResponse>> OnTranslationJobRequested(
+    [BlueprintEventDefinition(BlueprintEvent.ContentCreatedOrUpdated)]
+    [PollingEvent("On translation job requested", Description = "Triggered for newly requested unprocessed translation jobs. Each job starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<DateMemory, List<JobResponse>>> OnTranslationJobRequested(
         PollingEventRequest<DateMemory> request,
         [PollingEventParameter] TranslationJobsPollingParameters parameters)
     {
         var pollingTime = DateTime.UtcNow;
         if (request.Memory is null)
         {
-            return new PollingEventResponse<DateMemory, JobSearchResponse>
+            return new PollingEventResponse<DateMemory, List<JobResponse>>
             {
                 FlyBird = false,
                 Memory = new DateMemory { LastPollingTime = pollingTime },
@@ -127,6 +124,13 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
             State = "unprocessed"
         });
 
+        // Drupal stores whole seconds and includes the lower bound, so jobs created in the second of this poll belong to the next one.
+        var currentSecond = pollingTime.AddTicks(-(pollingTime.Ticks % TimeSpan.TicksPerSecond));
+        jobs = jobs
+            .Where(job => job.CreationDate < currentSecond)
+            .DistinctBy(job => job.ContentId)
+            .ToList();
+
         if (parameters.TargetLanguages is not null)
         {
             var targetLanguages = parameters.TargetLanguages.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -135,7 +139,7 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
 
         if (jobs.Count == 0)
         {
-            return new PollingEventResponse<DateMemory, JobSearchResponse>
+            return new PollingEventResponse<DateMemory, List<JobResponse>>
             {
                 FlyBird = false,
                 Memory = new DateMemory { LastPollingTime = pollingTime },
@@ -143,15 +147,11 @@ public class PollingList(InvocationContext invocationContext) : AppInvocable(inv
             };
         }
 
-        return new PollingEventResponse<DateMemory, JobSearchResponse>
+        return new PollingEventResponse<DateMemory, List<JobResponse>>
         {
             FlyBird = true,
             Memory = new DateMemory { LastPollingTime = pollingTime },
-            Result = new JobSearchResponse
-            {
-                Items = jobs,
-                TotalCount = jobs.Count
-            }
+            Result = jobs
         };
     }
 }

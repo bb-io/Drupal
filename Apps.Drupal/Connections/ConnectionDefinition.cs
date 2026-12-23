@@ -29,6 +29,20 @@ public class ConnectionDefinition : IConnectionDefinition
             Name = "API key",
             AuthenticationType = ConnectionAuthenticationType.Undefined,
             ConnectionProperties = ConnectionProperties
+        },
+        new()
+        {
+            Name = "API key (custom JSON:API path)",
+            AuthenticationType = ConnectionAuthenticationType.Undefined,
+            ConnectionProperties = ConnectionProperties.Concat(new[]
+            {
+                new ConnectionProperty(CredsNames.JsonApiPath)
+                {
+                    DisplayName = "JSON:API path",
+                    Description = "Custom JSON:API base path for node search actions. Example: /custom-api",
+                    Sensitive = false
+                }
+            })
         }
     };
 

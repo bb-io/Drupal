@@ -39,11 +39,11 @@ public class NodeActions(InvocationContext invocationContext, IFileManagementCli
             : input.UpdatedOnOrAfter;
 
         var baseUri = new Uri(Creds.Get(CredsNames.BaseUrl).Value.TrimEnd('/') + "/");
-        var rootRequest = new ApiRequest("/jsonapi", Method.Get, Creds).AddHeader("Accept", "application/vnd.api+json");
+        var rootRequest = new ApiRequest(GetJsonApiPath(), Method.Get, Creds).AddHeader("Accept", "application/vnd.api+json");
         RestResponse root;
         try { root = await Client.ExecuteWithErrorHandling(rootRequest); }
         catch (PluginApplicationException ex) when (ex.Message.StartsWith("Status code: 404", StringComparison.Ordinal))
-        { throw new PluginApplicationException("Drupal JSON:API is unavailable. Enable the JSON:API module."); }
+        { throw new PluginApplicationException("Drupal JSON:API is unavailable. Verify the configured JSON:API path and ensure the Drupal JSON:API module is enabled."); }
 
         JObject index;
         try { index = JObject.Parse(root.Content ?? ""); }
@@ -140,6 +140,24 @@ public class NodeActions(InvocationContext invocationContext, IFileManagementCli
         JObject link => link["href"]?.Type == JTokenType.Null ? null : link["href"]?.ToString(),
         _ => null
     };
+
+    private string GetJsonApiPath()
+    {
+        var path = Creds.FirstOrDefault(x => x.KeyName == CredsNames.JsonApiPath)?.Value?.Trim();
+        if (string.IsNullOrWhiteSpace(path))
+            return "/jsonapi";
+
+        // Restrict segments to unreserved URL characters, excluding encoded delimiters and traversal.
+        if (path.StartsWith("//", StringComparison.Ordinal) ||
+            path.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('/' or '-' or '_' or '.' or '~')) ||
+            path.Split('/').Any(segment => segment is "." or ".."))
+            throw new PluginMisconfigurationException("Invalid JSON:API path. Enter a site-relative path such as /custom-api, without a URL, query, fragment, or path traversal.");
+
+        path = "/" + path.Trim('/');
+        if (path == "/" || path.Contains("//", StringComparison.Ordinal))
+            throw new PluginMisconfigurationException("Invalid JSON:API path. Enter a site-relative path such as /custom-api.");
+        return path;
+    }
 
     [Action("Get node (Beta)", Description = "Get metadata for the default revision of a node by ID")]
     public async Task<NodeResponse> GetNodeAsync([ActionParameter] NodeIdentifier input)

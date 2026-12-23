@@ -4,6 +4,9 @@ using Apps.Drupal.Polling.Models.Requests;
 using Blackbird.Applications.Sdk.Common.Exceptions;
 using Blackbird.Applications.Sdk.Common.Polling;
 using Tests.Drupal.Base;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
 
 namespace Tests.Drupal;
 
@@ -56,11 +59,35 @@ public class PollingTests : TestBase
         Assert.IsNotNull(result.Result);
         CollectionAssert.AreEquivalent(
             new[] { Manifest.ReadJob.Id, Manifest.UploadJob.Id, Manifest.StatusJob.Id },
-            result.Result.Items.Select(job => job.ContentId).ToArray());
-        Assert.AreEqual(3, result.Result.TotalCount);
+            result.Result.Select(job => job.ContentId).ToArray());
         var request = FixtureServer.LastRequest("GET", "/api/tmgmt/blackbird/jobs");
         Assert.AreEqual((Manifest.ReadJob.Created - 1).ToString(), request.Query!["created"].Single());
         Assert.AreEqual("unprocessed", request.Query["state"].Single());
+    }
+
+    [TestMethod]
+    public async Task OnTranslationJobRequested_JobFromTheNextPollWindow_IsLeftForTheNextPoll()
+    {
+        // Arrange
+        var earlier = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds();
+        var later = DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeSeconds();
+        using var server = WireMockServer.Start();
+        server.Given(Request.Create().WithPath("/api/tmgmt/blackbird/jobs").UsingGet())
+            .RespondWith(Response.Create().WithHeader("Content-Type", "application/json").WithBody(
+                $$"""[{"id":"1","created":"{{earlier}}"},{"id":"1","created":"{{earlier}}"},{"id":"2","created":"{{later}}"}]"""));
+        var polling = new PollingList(CreateInvocationContext(server.Urls[0], "api-key"));
+
+        // Act
+        var result = await polling.OnTranslationJobRequested(
+            new PollingEventRequest<DateMemory>
+            {
+                Memory = new DateMemory { LastPollingTime = DateTime.UtcNow.AddMinutes(-5) }
+            },
+            new TranslationJobsPollingParameters());
+
+        // Assert
+        Assert.IsTrue(result.FlyBird);
+        Assert.AreEqual("1", result.Result!.Single().ContentId);
     }
 
     [TestMethod]
@@ -165,12 +192,11 @@ public class PollingTests : TestBase
         // Assert
         Assert.IsTrue(result.FlyBird);
         Assert.IsNotNull(result.Result);
-        Assert.HasCount(1, result.Result.Items);
-        Assert.AreEqual(Manifest.ReadJob.Id, result.Result.Items[0].ContentId);
-        Assert.AreEqual("rejected", result.Result.Items[0].PreviousStatus);
-        Assert.AreEqual("unprocessed", result.Result.Items[0].Status);
+        Assert.HasCount(1, result.Result);
+        Assert.AreEqual(Manifest.ReadJob.Id, result.Result[0].ContentId);
+        Assert.AreEqual("rejected", result.Result[0].PreviousStatus);
+        Assert.AreEqual("unprocessed", result.Result[0].Status);
         Assert.AreEqual("unprocessed", result.Memory!.JobStatuses[Manifest.ReadJob.Id]);
-        Assert.AreEqual(1, result.Result.TotalCount);
     }
 
     [TestMethod]
@@ -238,10 +264,10 @@ public class PollingTests : TestBase
         // Assert
         Assert.IsTrue(result.FlyBird);
         Assert.IsNotNull(result.Result);
-        Assert.HasCount(1, result.Result.Items);
-        Assert.AreEqual(Manifest.ReadJob.Id, result.Result.Items[0].ContentId);
-        Assert.AreEqual(string.Empty, result.Result.Items[0].PreviousStatus);
-        Assert.AreEqual("unprocessed", result.Result.Items[0].Status);
+        Assert.HasCount(1, result.Result);
+        Assert.AreEqual(Manifest.ReadJob.Id, result.Result[0].ContentId);
+        Assert.AreEqual(string.Empty, result.Result[0].PreviousStatus);
+        Assert.AreEqual("unprocessed", result.Result[0].Status);
     }
 
     [TestMethod]

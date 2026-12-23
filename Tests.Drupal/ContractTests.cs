@@ -93,7 +93,7 @@ public class ContractTests
             .Name);
         // Assert
         CollectionAssert.AreEquivalent(
-            new[] { "On translation jobs requested", "On job statuses changed" },
+            new[] { "On translation job requested", "On job status changed" },
             pollingNames.ToArray());
     }
 
